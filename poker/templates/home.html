@@ -96,6 +96,8 @@
             padding: 20px;
             margin-top: 40px;
         }
+
+
     </style>
 </head>
 
@@ -142,8 +144,7 @@
                     <button>Відкрити</button>
                 </a>
          
-                 <a href="{% url 'login'%}"></a>
-                    <button>Увійти</button>
+                 
                 </a>
             
         </div>
@@ -151,22 +152,56 @@
         
 <div class="auth-buttons">
   
-        <p>Привіт, {{ user.username }}!</p>
+   
 
-        <form method="POST" action="{% url 'logout' %}">
-      
-            <button type="submit">Вийти</button>
-        </form>
-  
-        <a href="{% url 'login' %}">
-            <button type="button">Увійти</button>
-        </a>
-
-        <a href="{% url 'register' %}">
-            <button type="button">Реєстрація</button>
-        </a>
+        
   
 </div>
+<style>
+.game-card {
+    background: #292444;
+    width: 280px;
+    min-height: 250px;
+    padding: 25px;
+    border-radius: 20px;
+    text-align: center;
+    color: white;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+}
+
+.game-card h2 {
+    font-size: 24px;
+    margin: 15px 0;
+}
+
+.game-card p {
+    font-size: 17px;
+    margin-bottom: 20px;
+}
+
+.game-icon {
+    font-size: 55px;
+}
+
+.game-button {
+    display: inline-block;
+    background: #aaaaff;
+    color: white;
+    padding: 13px 35px;
+    border-radius: 12px;
+    text-decoration: none;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+.game-button:hover {
+    background: #8585ee;
+}       
+</style>
 
 <div class="game-card">
     <div class="game-icon">🃏</div>
