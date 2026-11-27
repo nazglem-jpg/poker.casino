@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дурак</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: #101329;
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+}
+
+header {
+    background: #252b65;
+    padding: 18px;
+}
+
+.game {
+    max-width: 900px;
+    margin: 25px auto;
+    padding: 20px;
+    background: #343b91;
+    border-radius: 20px;
+}
+
+.cards {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 18px 0;
+}
+
+.card {
+    width: 65px;
+    height: 95px;
+    background: white;
+    color: black;
+    border: 3px solid #ddd;
+    border-radius: 10px;
+    font-size: 21px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.red { color: #e32636; }
+
+.selected {
+    transform: translateY(-10px);
+    border-color: yellow;
+}
+
+.back {
+    background: #7777ff;
+    color: white;
+}
+
+.table {
+    background: #252b65;
+    padding: 15px;
+    border-radius: 15px;
+    min-height: 130px;
+}
+
+button.action {
+    background: #aaaaff;
+    color: white;
+    border: none;
+    padding: 13px 18px;
+    border-radius: 10px;
+    margin: 5px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button.action:hover { background: #7777dd; }
+
+#message {
+    font-size: 18px;
+    min-height: 28px;
+}
+
+a { color: white; }
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>🃏 Підкидний Дурак</h1>
+</header>
+
+<div class="game">
+
+    <h2>Бот</h2>
+    <p>Карт у бота: <span id="botCount">6</span></p>
+    <div class="cards" id="botCards"></div>
+
+    <div class="table">
+        <h3>Ігровий стіл</h3>
+        <p id="trump"></p>
+        <div class="cards" id="tableCards"></div>
+    </div>
+
+    <h2>Твої карти</h2>
+    <div class="cards" id="myCards"></div>
+
+    <button class="action" onclick="attack()">Атакувати</button>
+    <button class="action" onclick="defend()">Відбитися</button>
+    <button class="action" onclick="takeCards()">Взяти карти</button>
+    <button class="action" onclick="newGame()">Нова гра</button>
+
+    <p id="message">Твій хід!</p>
+    <p>Карт у колоді: <span id="deckCount">36</span></p>
+
+</div>
+
+<p><a href="{% url 'home' %}">← На головну</a></p>
+
+<script>
+const suits = ["♠", "♥", "♦", "♣"];
+const values = ["6", "7", "8", "9", "10", "J", "Q", "K", "A"];
+
+let deck = [];
+let player = [];
+let bot = [];
+let table = [];
+let trump = "";
+let selected = null;
+let playerTurn = true;
+let phase = "attack";
+let gameOver = false;
+
+function createDeck() {
+    let cards = [];
+
+    suits.forEach(suit => {
+        values.forEach((value, rank) => {
+            cards.push({suit, value, rank});
+        });
+    });
+
+    return cards.sort(() => Math.random() - 0.5);
+}
+
+function newGame() {
+    deck = createDeck();
+    player = deck.splice(0, 6);
+    bot = deck.splice(0, 6);
+    table = [];
+
+    trump = deck[deck.length - 1].suit;
+    selected = null;
+    playerTurn = true;
+    phase = "attack";
+    gameOver = false;
+
+    message("Твій хід! Вибери карту.");
+    render();
+}
+
+function message(text) {
+    document.getElementById("message").textContent = text;
+}
+
+function isRed(card) {
+    return card.suit === "♥" || card.suit === "♦";
+}
+
+function beats(card, target) {
+    if (card.suit === target.suit) {
+        return card.rank > target.rank;
+    }
+
+    return card.suit === trump && target.suit !== trump;
+}
+
+function render() {
+    const myCards = document.getElementById("myCards");
+    const botCards = document.getElementById("botCards");
+    const tableCards = document.getElementById("tableCards");
+
+    myCards.innerHTML = "";
+    botCards.innerHTML = "";
+    tableCards.innerHTML = "";
+
+    player.forEach((card, i) => {
+        const el = document.createElement("button");
+
+        el.className = "card " +
+            (isRed(card) ? "red " : "") +
+            (selected === i ? "selected" : "");
+
+        el.innerHTML = card.value + "<br>" + card.suit;
+        el.disabled = gameOver || !playerTurn;
+
+        el.onclick = () => {
+            selected = selected === i ? null : i;
+            render();
+        };
+
+        myCards.appendChild(el);
+    });
+
+    bot.forEach(() => {
+        const el = document.createElement("div");
+        el.className = "card back";
+        el.textContent = "?";
+        botCards.appendChild(el);
+    });
+
+    table.forEach(pair => {
+        const el = document.createElement("div");
+
+        el.className = "card " +
+            (isRed(pair.attack) ? "red" : "");
+
+        el.innerHTML = pair.attack.value + pair.attack.suit +
+            (pair.defense
+                ? "<br>↓<br>" + pair.defense.value + pair.defense.suit
+                : "");
+
+        tableCards.appendChild(el);
+    });
+
+    document.getElementById("botCount").textContent = bot.length;
+    document.getElementById("deckCount").textContent = deck.length;
+    document.getElementById("trump").textContent = "Козир: " + trump;
+}
+
+function refill() {
+    while (player.length < 6 && deck.length) {
+        player.push(deck.shift());
+    }
+
+    while (bot.length < 6 && deck.length) {
+        bot.push(deck.shift());
+    }
+}
+
+function checkWinner() {
+    if (deck.length === 0 && player.length === 0 && bot.length === 0) {
+        gameOver = true;
+        message("Нічия!");
+    } else if (deck.length === 0 && player.length === 0) {
+        gameOver = true;
+        message("Ти переміг!");
+    } else if (deck.length === 0 && bot.length === 0) {
+        gameOver = true;
+        message("Бот переміг!");
+    }
+}
+
+function attack() {
+    if (gameOver || !playerTurn || phase !== "attack" || selected === null) {
+        return;
+    }
+
+    if (table.length > 0) {
+        const valuesOnTable = table.flatMap(pair => [
+            pair.attack.value,
+            ...(pair.defense ? [pair.defense.value] : [])
+        ]);
+
+        if (!valuesOnTable.includes(player[selected].value)) {
+            message("Можна підкидати тільки карту такого самого номіналу!");
+            return;
+        }
+    }
+
+    if (table.length >= 6) {
+        message("Максимум 6 атак!");
+        return;
+    }
+
+    const card = player.splice(selected, 1)[0];
+    table.push({attack: card, defense: null});
+    selected = null;
+
+    playerTurn = false;
+    phase = "defend";
+
+    render();
+    message("Бот думає...");
+
+    setTimeout(botDefend, 800);
+}
+
+function botDefend() {
+    if (gameOver) return;
+
+    const pair = table.find(p => !p.defense);
+
+    if (!pair) return;
+
+    const options = bot
+        .map((card, i) => ({card, i}))
+        .filter(x => beats(x.card, pair.attack))
+        .sort((a, b) => a.card.rank - b.card.rank);
+
+    if (options.length) {
+        const choice = options[0];
+        bot.splice(choice.i, 1);
+        pair.defense = choice.card;
+
+        render();
+        message("Бот відбився!");
+
+        setTimeout(() => {
+            refill();
+            table = [];
+            phase = "attack";
+            playerTurn = true;
+            checkWinner();
+            render();
+
+            if (!ga
