@@ -11,7 +11,7 @@ from .models import PlayerProfile, SlotMachine, SlotSpin, GameTransaction
 from django.shortcuts import render
 def home(request):
     return render(request, 'casino/home.html')
-from .models import PokerTable, SlotMachine
+from .models import  SlotMachine
 
 
 def register_view(request):
@@ -53,11 +53,11 @@ def logout_view(request):
 
 
 def home(request):
-    poker_tables = PokerTable.objects.all()
+   
     slot_machines = SlotMachine.objects.filter(is_active=True)
 
     context = {
-        "poker_tables": poker_tables,
+    
         "slot_machines": slot_machines,
     }
 
@@ -140,6 +140,129 @@ def play_slots(request, machine_id):
         'profile': profile,
         'last_spin': last_spin
     }
+
+
+
+
+def durak(request):
+    if "durak_game" not in request.session:
+        deck = [
+            {"rank": rank, "suit": suit}
+            for suit in ["♠", "♥", "♦", "♣"]
+            for rank in ["6", "7", "8", "9", "10", "В", "Д", "К", "Т"]
+        ]
+
+        random.shuffle(deck)
+
+        player = deck[:6]
+        bot = deck[6:12]
+        trump = deck[12]["suit"]
+
+        request.session["durak_game"] = {
+            "deck": deck[13:],
+            "player": player,
+            "bot": bot,
+            "trump": trump,
+            "table": [],
+            "turn": "player",
+            "message": "Твій хід! Вибери карту.",
+        }
+
+    game = request.session["durak_game"]
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        card_index = request.POST.get("card")
+
+        if action == "restart":
+            request.session.pop("durak_game", None)
+            return redirect("durak")
+
+        if action == "attack" and game["turn"] == "player":
+            try:
+                index = int(card_index)
+                card = game["player"].pop(index)
+            except (ValueError, IndexError, TypeError):
+                return redirect("durak")
+
+            game["table"].append({
+                "attack": card,
+                "defense": None
+            })
+
+            # Бот шукає карту, якою можна побити
+            attack = card
+            options = []
+
+            for i, bot_card in enumerate(game["bot"]):
+                if bot_card["suit"] == attack["suit"] and \
+                        bot_card["rank"] > attack["rank"]:
+                    options.append((i, bot_card))
+
+                elif bot_card["suit"] == game["trump"] and \
+                        attack["suit"] != game["trump"]:
+                    options.append((i, bot_card))
+
+            if options:
+                options.sort(
+                    key=lambda item: (
+                        item[1]["suit"] == game["trump"],
+                        item[1]["rank"]
+                    )
+                )
+                bot_index, defense = options[0]
+                game["bot"].pop(bot_index)
+                game["table"][-1]["defense"] = defense
+                game["message"] = "Бот побив твою карту! Твій наступний хід."
+                game["turn"] = "player"
+            else:
+                game["bot"].extend(
+                    [game["table"][0]["attack"]]
+                )
+                game["table"] = []
+                game["message"] = "Бот забрав карту! Тепер твій хід."
+                game["turn"] = "player"
+
+        elif action == "finish" and game["turn"] == "player":
+            game["table"] = []
+            game["turn"] = "player"
+            game["message"] = "Раунд завершено. Твоя черга атакувати."
+
+        elif action == "take" and game["turn"] == "player":
+            for pair in game["table"]:
+                game["player"].append(pair["attack"])
+                if pair["defense"]:
+                    game["player"].append(pair["defense"])
+
+            game["table"] = []
+            game["turn"] = "bot"
+            game["message"] = "Ти забрав карти. Бот атакує."
+
+            if game["bot"]:
+                card = game["bot"].pop(0)
+                game["table"].append({
+                    "attack": card,
+                    "defense": None
+                })
+                game["turn"] = "player"
+
+        # Добір карт після ходу
+        for hand in [game["player"], game["bot"]]:
+            while len(hand) < 6 and game["deck"]:
+                hand.append(game["deck"].pop(0))
+
+        if not game["deck"]:
+            if not game["player"]:
+                game["message"] = "Ти переміг!"
+            elif not game["bot"]:
+                game["message"] = "Бот переміг!"
+
+        request.session["durak_game"] = game
+        request.session.modified = True
+
+        return redirect("durak")
+
+    return render(request, "durak.html", {"game": game})
 
 def durak(request):
     return render(request, 'durak.html')
