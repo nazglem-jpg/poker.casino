@@ -1,4 +1,5 @@
 import random
+from django.shortcuts import render
 from django.contrib.auth import login, logout
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django.shortcuts import render , redirect
@@ -8,7 +9,6 @@ from django.contrib.auth.decorators import login_required
 from decimal import Decimal
 from django.db import transaction
 from .models import PlayerProfile, SlotMachine, SlotSpin, GameTransaction
-from django.shortcuts import render
 def home(request):
     return render(request, 'casino/home.html')
 from .models import  SlotMachine
@@ -144,8 +144,13 @@ def play_slots(request, machine_id):
 
 
 
+
+
 def durak(request):
-    if "durak_game" not in request.session:
+    if request.method == "POST" and request.POST.get("action") == "restart":
+        request.session.pop("durak_game_v2", None)
+
+    if "durak_game_v2" not in request.session:
         deck = [
             {"rank": rank, "suit": suit}
             for suit in ["♠", "♥", "♦", "♣"]
@@ -158,24 +163,24 @@ def durak(request):
         bot = deck[6:12]
         trump = deck[12]["suit"]
 
-        request.session["durak_game"] = {
+        request.session["durak_game_v2"] = {
             "deck": deck[13:],
             "player": player,
             "bot": bot,
             "trump": trump,
             "table": [],
             "turn": "player",
-            "message": "Твій хід! Вибери карту.",
+            "message": "Твій хід! Вибери карту."
         }
 
-    game = request.session["durak_game"]
+    game = request.session["durak_game_v2"]
 
     if request.method == "POST":
         action = request.POST.get("action")
         card_index = request.POST.get("card")
 
         if action == "restart":
-            request.session.pop("durak_game", None)
+            request.session.pop("durak_game_v2", None)
             return redirect("durak")
 
         if action == "attack" and game["turn"] == "player":
@@ -264,8 +269,6 @@ def durak(request):
 
     return render(request, "durak.html", {"game": game})
 
-def durak(request):
-    return render(request, 'durak.html')
 
     return render(request, 'slots.html', context)
     return redirect('slots_page', machine_i=machine.id)

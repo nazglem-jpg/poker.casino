@@ -228,14 +228,14 @@
 </section>
 
 <div class="auth-buttons">
-
+    {% if user.is_authenticated %}
     
 
         <form method="POST" action="{% url 'logout' %}">
-
-            <button type="submit">Вийти</button>
+            {% csrf_token %}
+            <button type="submit" >Вийти</button>
         </form>
-
+        {% else %}
         <a href="{% url 'login' %}">
             <button type="button">Увійти</button>
         </a>
@@ -243,7 +243,7 @@
         <a href="{% url 'register' %}">
             <button type="button">Реєстрація</button>
         </a>
- 
+        {% endif %}
 </div>
 
 <style>
