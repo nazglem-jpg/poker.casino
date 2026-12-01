@@ -141,7 +141,7 @@ def play_slots(request, machine_id):
         'last_spin': last_spin
     }
 
-
+    return render(request, 'slots.html', context)
 
 
 
@@ -270,5 +270,5 @@ def durak(request):
     return render(request, "durak.html", {"game": game})
 
 
-    return render(request, 'slots.html', context)
+
     return redirect('slots_page', machine_i=machine.id)
